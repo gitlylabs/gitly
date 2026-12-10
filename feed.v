@@ -9,7 +9,6 @@ struct FeedItem {
 	created_at  time.Time
 	repo_name   string
 	repo_owner  string
-	branch_name string
 	message     string
 }
 
@@ -34,37 +33,32 @@ fn (mut app App) build_user_feed_as_page(user_id int, offset int) []FeedItem {
 	}
 	where_repo_ids := repo_ids.map(it.str()).join(', ')
 
+	// A commit can be linked to several branches, but occupies one feed row.
 	commits := db_exec_values(mut app.db, '
-		select c.author, c.hash, c.created_at, c.repo_id, bc.branch_id, c.message
+		select distinct c.author, c.hash, c.created_at, c.repo_id, c.message, c.id
 			from ${sql_table('Commit')} c
 			join ${sql_table('BranchCommit')} bc on bc.commit_id = c.id
-			where c.repo_id in (${where_repo_ids}) order by c.created_at desc
+			where c.repo_id in (${where_repo_ids}) order by c.created_at desc, c.id desc
 			limit ${feed_items_per_page} offset ${offset}') or {
 		return []
 	}
 	mut item_id := 0
 
 	for commit in commits {
-		vals := commit
-		author_name := vals[0]
-		commit_hash := vals[1]
-		created_at_unix := vals[2].int()
-		repo_id := vals[3].int()
-		branch_id := vals[4].int()
-		commit_message := vals[5]
+		author_name := commit[0]
+		commit_hash := commit[1]
+		created_at := time.unix(commit[2].int())
+		repo_id := commit[3].int()
+		commit_message := commit[4]
 
 		repo := app.find_repo_by_id(repo_id) or { continue }
-		repo_owner := repo.user_name
-		branch := app.find_repo_branch_by_id(repo_id, branch_id)
-		created_at := time.unix(created_at_unix)
 
 		item := FeedItem{
 			id:          item_id++
 			author_name: author_name
 			created_at:  created_at
 			repo_name:   repo.name
-			repo_owner:  repo_owner
-			branch_name: branch.name
+			repo_owner:  repo.user_name
 			message:     '${commit_message} (${commit_hash})'
 		}
 
@@ -82,7 +76,7 @@ fn (mut app App) get_feed_items_count(user_id int) int {
 	where_repo_ids := repo_ids.map(it.str()).join(', ')
 
 	count_result := db_exec_values(mut app.db,
-		'select count(c.id) from ${sql_table('Commit')} c join ${sql_table('BranchCommit')} bc on bc.commit_id = c.id where c.repo_id in (${where_repo_ids})') or {
+		'select count(distinct c.id) from ${sql_table('Commit')} c join ${sql_table('BranchCommit')} bc on bc.commit_id = c.id where c.repo_id in (${where_repo_ids})') or {
 		return 0
 	}
 
