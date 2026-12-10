@@ -18,7 +18,8 @@ if sassc := os.find_abs_path_of_executable('sassc') {
 	eprintln('sassc was not found; using the existing ${path}')
 }
 
-ret := system('v .')
-if ret == 0 {
-	println('Gitly has been successfully built, run it with ./gitly')
+status := os.system_args([@VEXE, '.'])
+if status != 0 {
+	exit(status)
 }
+println('Gitly has been successfully built, run it with ./gitly')
