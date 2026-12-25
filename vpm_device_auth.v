@@ -197,7 +197,7 @@ pub fn (mut app App) api_vpm_device_token(mut ctx Context) veb.Result {
 		select from VpmDeviceAuth where device_code_hash == hashed limit 1
 	} or { []VpmDeviceAuth{} }
 	if rows.len != 1 {
-		return ctx.vpm_json_error(400, 'invalid_grant')
+		return ctx.vpm_json_error(400, 'expired_token')
 	}
 	auth := rows.first()
 	now := int(time.now().unix())
@@ -213,7 +213,7 @@ pub fn (mut app App) api_vpm_device_token(mut ctx Context) veb.Result {
 		update VpmDeviceAuth set last_polled_at = now where id == auth.id
 	} or {}
 	if auth.status == 'consumed' {
-		return ctx.vpm_json_error(400, 'invalid_grant')
+		return ctx.vpm_json_error(400, 'expired_token')
 	}
 	if auth.expires_at <= now {
 		return ctx.vpm_json_error(400, 'expired_token')
