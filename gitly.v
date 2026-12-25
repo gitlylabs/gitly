@@ -287,6 +287,23 @@ pub fn (mut app App) open_source() veb.Result {
 	return $veb.html()
 }
 
+// Static VPM device and registry config routes are registered here so they are
+// matched before the catch-all /:username profile route.
+@['/config.json'; get]
+pub fn (mut app App) vpm_registry_config_route(mut ctx Context) veb.Result {
+	return app.api_vpm_registry_config(mut ctx)
+}
+
+@['/device'; get]
+pub fn (mut app App) vpm_device_page_route(mut ctx Context) veb.Result {
+	return app.vpm_device_page(mut ctx)
+}
+
+@['/device/authorize'; post]
+pub fn (mut app App) vpm_device_authorize_route(mut ctx Context) veb.Result {
+	return app.vpm_device_authorize(mut ctx)
+}
+
 @['/pricing']
 pub fn (mut app App) pricing(mut ctx Context) veb.Result {
 	if !ctx.show_pricing {
@@ -555,6 +572,9 @@ fn (mut app App) create_tables() ! {
 		create table ApiToken
 	}!
 	sql app.db {
+		create table VpmDeviceAuth
+	}!
+	sql app.db {
 		create table Org
 	}!
 	sql app.db {
@@ -817,6 +837,8 @@ fn (mut app App) migrate_tables() ! {
 	app.db.exec('delete from ${sql_table('IssueLabel')} where ${sql_table('id')} not in (\n\t\tselect min(${sql_table('id')}) from ${sql_table('IssueLabel')}\n\t\tgroup by ${sql_table('issue_id')}, ${sql_table('label_id')}\n\t)')!
 	app.db.exec('create unique index if not exists idx_issue_label_unique on ${sql_table('IssueLabel')} (issue_id, label_id)')!
 	app.db.exec('create index if not exists idx_api_token_hash on ${sql_table('ApiToken')} (token_hash)')!
+	app.db.exec('create unique index if not exists idx_vpm_device_auth_hash on ${sql_table('VpmDeviceAuth')} (device_code_hash)')!
+	app.db.exec('create unique index if not exists idx_vpm_device_auth_user_code on ${sql_table('VpmDeviceAuth')} (user_code)')!
 	app.db.exec('create index if not exists idx_pr_approval_head on ${sql_table('PrApproval')} (pr_id, approved_head_oid)')!
 	app.db.exec('create unique index if not exists idx_user_github_id on ${sql_table('User')} (${sql_table('github_id')}) where ${sql_table('github_id')} > 0')!
 	app.db.exec('create unique index if not exists idx_user_single_bootstrap_admin on ${sql_table('User')} (${sql_table('is_bootstrap_admin')}) where ${sql_table('is_bootstrap_admin')} is true')!
