@@ -10,7 +10,7 @@ import rand
 import time
 
 const default_package_size_limit = i64(500) * 1024 * 1024
-const package_types = ['generic', 'npm', 'maven', 'pypi', 'nuget', 'composer', 'helm']
+const package_types = ['generic', 'npm', 'maven', 'pypi', 'nuget', 'composer', 'helm', 'vpm']
 
 struct PlatformBlob {
 	id int @[primary; sql: serial]
